@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Bar,
   BarChart,
@@ -7,18 +9,37 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Flame } from 'lucide-react';
+import { Flame, Timer } from 'lucide-react';
 import { useInsights } from '../hooks/useInsights';
+import { useTasks } from '../hooks/useTasks';
+import { focusApi } from '../api/focus.api';
+import { FOCUS_SUMMARY_KEY } from '../context/FocusContext';
+import { WeeklyHeatmap } from '../components/WeeklyHeatmap';
 import { InsightsSkeleton } from '../components/Skeletons';
 import { useTheme } from '../context/ThemeContext';
+import { buildCompletionHeatmap } from '../utils/taskGrouping';
 
 export function InsightsPage() {
   const { data, isLoading, isError, error } = useInsights();
+  const { data: completedData } = useTasks({ view: 'completed', limit: 100 });
+  const { data: focusData } = useQuery({
+    queryKey: FOCUS_SUMMARY_KEY,
+    queryFn: () => focusApi.getSummary(28),
+    staleTime: 30_000,
+  });
   const { theme } = useTheme();
+
+  const heatmapCells = useMemo(
+    () => buildCompletionHeatmap(completedData?.tasks || [], 28),
+    [completedData]
+  );
 
   const barColor = theme === 'dark' ? '#2DD4BF' : '#0F766E';
   const gridColor = theme === 'dark' ? '#26302D' : '#E8E5DE';
   const tickColor = theme === 'dark' ? '#8A928D' : '#7E7A72';
+
+  const focusMinutesWeek = focusData?.summary?.totalMinutesThisWeek ?? 0;
+  const focusMinutesToday = focusData?.summary?.todayMinutes ?? 0;
 
   return (
     <div>
@@ -39,13 +60,11 @@ export function InsightsPage() {
         <InsightsSkeleton />
       ) : data ? (
         <>
-          <section className="stats-grid" aria-label="Personal summary statistics">
+          <section className="stats-grid-4" aria-label="Personal summary statistics">
             <div className="card stat-card">
               <div className="stat-label">Completed this week</div>
               <div className="stat-value">{data.summary.completedThisWeek}</div>
-              <div className="stat-sub">
-                {data.summary.completedTotal} total completed
-              </div>
+              <div className="stat-sub">{data.summary.completedTotal} total completed</div>
             </div>
 
             <div className="card stat-card">
@@ -62,29 +81,39 @@ export function InsightsPage() {
 
             <div className="card stat-card">
               <div className="stat-label">Current streak</div>
-              <div
-                className="stat-value"
-                style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-              >
+              <div className="stat-value" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Flame
-                  size={28}
-                  style={{ color: data.summary.currentStreak > 0 ? 'var(--priority-high)' : 'var(--text-muted)' }}
+                  size={24}
+                  style={{
+                    color:
+                      data.summary.currentStreak > 0 ? 'var(--priority-high)' : 'var(--text-muted)',
+                  }}
                   aria-hidden="true"
                 />
                 <span>
                   {data.summary.currentStreak}{' '}
-                  <span style={{ fontSize: '1.1rem', color: 'var(--text-secondary)' }}>
+                  <span style={{ fontSize: '1rem', color: 'var(--text-secondary)' }}>
                     {data.summary.currentStreak === 1 ? 'day' : 'days'}
                   </span>
                 </span>
               </div>
-              <div className="stat-sub">
-                Consecutive days with completions
+              <div className="stat-sub">Consecutive active days</div>
+            </div>
+
+            <div className="card stat-card">
+              <div className="stat-label">Focus this week</div>
+              <div className="stat-value" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Timer size={22} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                <span>
+                  {focusMinutesWeek}{' '}
+                  <span style={{ fontSize: '1rem', color: 'var(--text-secondary)' }}>min</span>
+                </span>
               </div>
+              <div className="stat-sub">{focusMinutesToday} min focused today</div>
             </div>
           </section>
 
-          <section className="card" style={{ padding: 24, marginBottom: 24 }}>
+          <section className="card" style={{ padding: 24, marginBottom: 20 }}>
             <div
               style={{
                 display: 'flex',
@@ -99,7 +128,7 @@ export function InsightsPage() {
               </span>
             </div>
 
-            <div style={{ width: '100%', height: 260 }}>
+            <div style={{ width: '100%', height: 240 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.weeklyChart} margin={{ top: 6, right: 8, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
@@ -116,7 +145,9 @@ export function InsightsPage() {
                     tick={{ fill: tickColor, fontSize: 12 }}
                   />
                   <Tooltip
-                    cursor={{ fill: theme === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(15,118,110,0.06)' }}
+                    cursor={{
+                      fill: theme === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(15,118,110,0.06)',
+                    }}
                     contentStyle={{
                       background: theme === 'dark' ? '#161D1B' : '#FFFFFF',
                       border: `1px solid ${gridColor}`,
@@ -125,10 +156,33 @@ export function InsightsPage() {
                       color: theme === 'dark' ? '#F2F1ED' : '#1A1917',
                     }}
                   />
-                  <Bar dataKey="completed" name="Completed" fill={barColor} radius={[8, 8, 2, 2]} maxBarSize={44} />
+                  <Bar
+                    dataKey="completed"
+                    name="Completed"
+                    fill={barColor}
+                    radius={[8, 8, 2, 2]}
+                    maxBarSize={44}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
+          </section>
+
+          <section className="card" style={{ padding: 24, marginBottom: 20 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'space-between',
+                marginBottom: 14,
+              }}
+            >
+              <h2 className="section-title">Activity heatmap (28 days)</h2>
+              <span className="muted" style={{ fontSize: '0.82rem' }}>
+                Tasks completed per day
+              </span>
+            </div>
+            <WeeklyHeatmap cells={heatmapCells} />
           </section>
 
           <section className="card" style={{ padding: 22 }}>

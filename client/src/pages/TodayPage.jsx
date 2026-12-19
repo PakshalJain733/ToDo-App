@@ -1,13 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
-import { AlertCircle, Moon, Sun, Sunrise, Sunset } from 'lucide-react';
+import { AlertCircle, Moon, Sunrise, Sunset } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useFocus } from '../context/FocusContext';
 import { ProgressRing } from '../components/ProgressRing';
 import { QuickAddBar } from '../components/QuickAddBar';
-import { TaskCard } from '../components/TaskCard';
-import { TaskModal } from '../components/TaskModal';
+import { TaskRow } from '../components/TaskRow';
+import { TaskDrawer } from '../components/TaskDrawer';
+import { OnboardingEmptyState } from '../components/OnboardingEmptyState';
+import { EodReviewBanner } from '../components/EodReviewBanner';
 import { TaskListSkeleton } from '../components/Skeletons';
-import { EmptyState } from '../components/EmptyState';
 import {
+  useCreateTask,
   useDeferredDeleteTask,
   useTasks,
   useToggleTask,
@@ -15,15 +18,17 @@ import {
 } from '../hooks/useTasks';
 import { useNow } from '../hooks/useNow';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
+import { parseQuickAdd } from '../utils/nlParser';
 import { formatHeaderDate, getDayBucket, getGreeting, getTodayIsoRange } from '../utils/time';
 
 export function TodayPage() {
   const { user } = useAuth();
+  const { startFocus } = useFocus();
   const nowMs = useNow(30_000);
   const quickAddRef = useRef(null);
 
   const [selectedId, setSelectedId] = useState(null);
-  const [editingTask, setEditingTask] = useState(null);
+  const [drawerTask, setDrawerTask] = useState(null);
 
   const todayRange = useMemo(() => getTodayIsoRange(), []);
   const { data: todayData, isLoading, isError, error } = useTasks({
@@ -40,11 +45,13 @@ export function TodayPage() {
     limit: 5,
   });
 
+  const createTask = useCreateTask();
   const toggleTask = useToggleTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeferredDeleteTask();
 
   const tasks = useMemo(() => todayData?.tasks || [], [todayData]);
+  const totalUserTasks = todayData?.counts?.total ?? tasks.length;
   const overdueTasks = useMemo(
     () => (overdueData?.tasks || []).filter((t) => !tasks.some((todayTask) => todayTask.id === t.id)),
     [overdueData, tasks]
@@ -52,6 +59,10 @@ export function TodayPage() {
 
   const completedCount = tasks.filter((t) => t.status === 'completed').length;
   const totalCount = tasks.length;
+  const unfinishedToday = useMemo(
+    () => tasks.filter((t) => t.status === 'pending'),
+    [tasks]
+  );
 
   const grouped = useMemo(() => {
     const groups = { morning: [], afternoon: [], evening: [] };
@@ -69,7 +80,7 @@ export function TodayPage() {
   useKeyboardShortcuts({
     onEditSelected: () => {
       if (!selectedTask) return false;
-      setEditingTask(selectedTask);
+      setDrawerTask(selectedTask);
       return true;
     },
     onToggleSelected: () => {
@@ -79,29 +90,50 @@ export function TodayPage() {
     },
   });
 
+  const handlePickOnboardingExample = async (phrase) => {
+    const parsed = parseQuickAdd(phrase);
+    await createTask.mutateAsync({
+      title: parsed.title,
+      priority: parsed.priority || 'medium',
+      dueDate: parsed.dueDate ? parsed.dueDate.toISOString() : new Date().toISOString(),
+    });
+  };
+
+  const handleMoveToTomorrow = async (task) => {
+    const nextDue = task.dueDate ? new Date(task.dueDate) : new Date();
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    nextDue.setFullYear(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate());
+    await updateTask.mutateAsync({ id: task.id, payload: { dueDate: nextDue.toISOString() } });
+  };
+
+  const handleMoveAllToTomorrow = async () => {
+    await Promise.all(unfinishedToday.map(handleMoveToTomorrow));
+  };
+
   const firstName = (user?.name || 'there').split(' ')[0];
 
   const renderGroup = (key, title, Icon, list, isDanger = false) => {
     if (list.length === 0) return null;
     return (
-      <section className="timeline-group" key={key} aria-label={title}>
-        <div className={`timeline-header ${isDanger ? 'danger' : ''}`}>
-          <Icon size={15} aria-hidden="true" />
+      <section className="day-group" key={key} aria-label={title}>
+        <div className={`day-group-header ${isDanger ? 'danger' : ''}`}>
+          <Icon size={14} aria-hidden="true" />
           <span>{title}</span>
-          <span className="mono" style={{ opacity: 0.7 }}>
-            {list.length}
-          </span>
+          <span className="day-group-count mono">{list.length}</span>
         </div>
-        <div className="task-list">
+        <div className="task-rows">
           {list.map((task) => (
-            <TaskCard
+            <TaskRow
               key={task.id}
               task={task}
               nowMs={nowMs}
               selected={selectedId === task.id}
               onSelect={setSelectedId}
               onToggle={(t) => toggleTask.mutate(t)}
-              onEdit={setEditingTask}
+              onInlineSave={(t, payload) => updateTask.mutate({ id: t.id, payload })}
+              onOpenDrawer={setDrawerTask}
+              onStartFocus={(t) => startFocus(t, 25)}
               onDelete={deleteTask}
             />
           ))}
@@ -124,6 +156,12 @@ export function TodayPage() {
 
       <QuickAddBar inputRef={quickAddRef} />
 
+      <EodReviewBanner
+        unfinishedTasks={unfinishedToday}
+        onMoveToTomorrow={handleMoveToTomorrow}
+        onMoveAll={handleMoveAllToTomorrow}
+      />
+
       {isError && (
         <div className="alert alert-error" style={{ marginBottom: 20 }} role="alert">
           {error?.message || 'Could not load today’s tasks.'}
@@ -133,25 +171,39 @@ export function TodayPage() {
       {isLoading ? (
         <TaskListSkeleton count={5} />
       ) : tasks.length === 0 && overdueTasks.length === 0 ? (
-        <EmptyState
-          icon={Sun}
-          title="A clear day ahead"
-          description="You have no tasks scheduled for today. Type a quick task above like “Review notes today 3pm !medium” to plan your day."
-        />
+        totalUserTasks === 0 ? (
+          <OnboardingEmptyState onPickExample={handlePickOnboardingExample} />
+        ) : (
+          <OnboardingEmptyState onPickExample={handlePickOnboardingExample} />
+        )
       ) : (
-        <>
-          {renderGroup('overdue', 'Needs attention (Overdue)', AlertCircle, overdueTasks, true)}
+        <div className="grouped-tasks">
+          {renderGroup('overdue', 'Overdue', AlertCircle, overdueTasks, true)}
           {renderGroup('morning', 'Morning', Sunrise, grouped.morning)}
           {renderGroup('afternoon', 'Afternoon', Sunset, grouped.afternoon)}
           {renderGroup('evening', 'Evening', Moon, grouped.evening)}
-        </>
+        </div>
       )}
 
-      <TaskModal
-        isOpen={Boolean(editingTask)}
-        task={editingTask}
-        onClose={() => setEditingTask(null)}
-        onSave={(payload) => updateTask.mutateAsync({ id: editingTask.id, payload })}
+      <TaskDrawer
+        isOpen={Boolean(drawerTask)}
+        task={drawerTask}
+        onClose={() => setDrawerTask(null)}
+        onSave={(payload) => updateTask.mutateAsync({ id: drawerTask.id, payload })}
+        onToggle={(t) => {
+          toggleTask.mutate(t);
+          setDrawerTask((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: prev.status === 'pending' ? 'completed' : 'pending',
+                  completedAt: prev.status === 'pending' ? new Date().toISOString() : null,
+                }
+              : null
+          );
+        }}
+        onDelete={deleteTask}
+        onStartFocus={(t) => startFocus(t, 25)}
         isSaving={updateTask.isPending}
       />
     </div>

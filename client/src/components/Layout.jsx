@@ -1,16 +1,12 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  AlertCircle,
   BarChart3,
-  CalendarClock,
-  CheckCircle2,
   ListTodo,
   LogOut,
   Menu,
   Moon,
   Plus,
-  Search,
   Sun,
   User,
   X,
@@ -18,6 +14,8 @@ import {
 import { Logo } from './Logo';
 import { CommandPalette } from './CommandPalette';
 import { TaskModal } from './TaskModal';
+import { FocusWidget } from './FocusWidget';
+import { ConnectionBanner } from './ConnectionBanner';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useCreateTask, useTasks } from '../hooks/useTasks';
@@ -34,7 +32,6 @@ export function Layout() {
   const [newTaskOpen, setNewTaskOpen] = useState(false);
 
   const createTask = useCreateTask();
-  // Lightweight counts fetch for sidebar badges
   const { data: countsData } = useTasks({ page: 1, limit: 1 });
   const counts = countsData?.counts || { total: 0, pending: 0, completed: 0, overdue: 0, upcoming: 0 };
 
@@ -57,43 +54,16 @@ export function Layout() {
     },
   });
 
+  // Destinations only — no duplicate Overdue / Upcoming / Completed links
   const navItems = [
     { to: '/', label: 'Today', icon: Sun, exact: true },
-    { to: '/tasks', label: 'All Tasks', icon: ListTodo, badge: counts.pending || null, match: 'all' },
-    {
-      to: '/tasks?view=overdue',
-      label: 'Overdue',
-      icon: AlertCircle,
-      badge: counts.overdue || null,
-      danger: true,
-      match: 'overdue',
-    },
-    {
-      to: '/tasks?view=upcoming',
-      label: 'Upcoming',
-      icon: CalendarClock,
-      badge: counts.upcoming || null,
-      match: 'upcoming',
-    },
-    {
-      to: '/tasks?view=completed',
-      label: 'Completed',
-      icon: CheckCircle2,
-      badge: counts.completed || null,
-      match: 'completed',
-    },
+    { to: '/tasks', label: 'Tasks', icon: ListTodo, badge: counts.pending || null },
     { to: '/insights', label: 'Insights', icon: BarChart3 },
     { to: '/profile', label: 'Profile', icon: User },
   ];
 
   const isNavActive = (item) => {
     if (item.exact) return location.pathname === '/';
-    if (item.match) {
-      if (location.pathname !== '/tasks') return false;
-      const params = new URLSearchParams(location.search);
-      const view = params.get('view') || 'all';
-      return view === item.match;
-    }
     return location.pathname === item.to;
   };
 
@@ -120,23 +90,22 @@ export function Layout() {
             type="button"
             className="btn-icon"
             onClick={() => (sidebarOpen ? setSidebarOpen(false) : toggleTheme())}
-            aria-label={sidebarOpen ? 'Close menu' : `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            aria-label={
+              sidebarOpen
+                ? 'Close menu'
+                : `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`
+            }
             title="Toggle theme"
           >
-            {sidebarOpen ? <X size={18} /> : theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            {sidebarOpen ? (
+              <X size={18} />
+            ) : theme === 'dark' ? (
+              <Sun size={17} />
+            ) : (
+              <Moon size={17} />
+            )}
           </button>
         </div>
-
-        <button
-          type="button"
-          className="cmd-trigger"
-          onClick={() => setPaletteOpen(true)}
-          aria-label="Open command palette"
-        >
-          <Search size={14} aria-hidden="true" />
-          <span>Command...</span>
-          <span className="kbd">⌘K</span>
-        </button>
 
         <button
           type="button"
@@ -166,56 +135,31 @@ export function Layout() {
                 <Icon size={17} aria-hidden="true" />
                 <span>{item.label}</span>
                 {item.badge !== null && item.badge !== undefined && (
-                  <span className={`nav-badge ${item.danger ? 'danger' : ''}`}>{item.badge}</span>
+                  <span className="nav-badge">{item.badge}</span>
                 )}
               </Link>
             );
           })}
         </nav>
 
+        <button
+          type="button"
+          className="cmd-hint-btn"
+          onClick={() => setPaletteOpen(true)}
+          aria-label="Open command palette (Ctrl or Cmd + K)"
+        >
+          <span>Shortcuts &amp; commands</span>
+          <span className="kbd">⌘K</span>
+        </button>
+
         <div className="sidebar-footer">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px' }}>
-            <div
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: '50%',
-                background: 'var(--accent-soft)',
-                color: 'var(--accent-text)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                fontSize: '0.78rem',
-                flexShrink: 0,
-              }}
-              aria-hidden="true"
-            >
+            <div className="user-avatar" aria-hidden="true">
               {initials}
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div
-                style={{
-                  fontWeight: 600,
-                  fontSize: '0.86rem',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {user?.name}
-              </div>
-              <div
-                className="muted"
-                style={{
-                  fontSize: '0.75rem',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {user?.email}
-              </div>
+              <div className="user-name">{user?.name}</div>
+              <div className="user-email muted">{user?.email}</div>
             </div>
           </div>
 
@@ -227,6 +171,8 @@ export function Layout() {
       </aside>
 
       <div className="main-area">
+        <ConnectionBanner />
+
         <header className="mobile-topbar">
           <button
             type="button"
@@ -251,6 +197,8 @@ export function Layout() {
           <Outlet context={{ openNewTask: () => setNewTaskOpen(true) }} />
         </main>
       </div>
+
+      <FocusWidget />
 
       <CommandPalette
         isOpen={paletteOpen}

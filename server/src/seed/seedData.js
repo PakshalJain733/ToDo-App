@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Task = require('../models/Task');
+const FocusSession = require('../models/FocusSession');
 
 const DEMO_USERS = [
   {
@@ -52,6 +53,7 @@ async function seedDemoData({ quiet = false } = {}) {
 
   // Idempotent reset of demo users' tasks
   await Task.deleteMany({ owner: { $in: [aarav._id, maya._id] } });
+  await FocusSession.deleteMany({ owner: { $in: [aarav._id, maya._id] } });
 
   const aaravTasks = [
     // Today - Morning
@@ -253,6 +255,16 @@ async function seedDemoData({ quiet = false } = {}) {
   ];
 
   await Task.insertMany([...aaravTasks, ...mayaTasks]);
+
+  const aaravSessions = [
+    { owner: aarav._id, taskTitle: 'Finalize API documentation draft', durationMinutes: 25, completedAt: daysAgoAtHour(0, 11, 30) },
+    { owner: aarav._id, taskTitle: 'Review Q4 sprint priorities', durationMinutes: 25, completedAt: daysAgoAtHour(1, 10, 0) },
+    { owner: aarav._id, taskTitle: 'Refactor auth middleware error codes', durationMinutes: 50, completedAt: daysAgoAtHour(1, 15, 0) },
+    { owner: aarav._id, taskTitle: 'Write unit tests for date parser', durationMinutes: 25, completedAt: daysAgoAtHour(2, 14, 30) },
+    { owner: aarav._id, taskTitle: 'Set up staging environment variables', durationMinutes: 25, completedAt: daysAgoAtHour(3, 13, 0) },
+    { owner: aarav._id, taskTitle: 'Draft personal quarterly goals', durationMinutes: 30, completedAt: daysAgoAtHour(5, 19, 0) },
+  ];
+  await FocusSession.insertMany(aaravSessions);
 
   if (!quiet) {
     console.log('Seeded demo accounts:');

@@ -10,18 +10,19 @@ Tempo pairs a clean, distraction-free editorial aesthetic with strict per-user p
 
 ### Core Requirements
 - **User accounts:** Register, sign in, and sign out with isolated accounts per user.
-- **Full task management:** Create, view, edit, delete, complete, and reopen tasks with `title`, `description`, `priority` (`low` / `medium` / `high`), and `dueDate` (date + time, stored in UTC).
-- **Task overview & filtering:** Dedicated **Pending**, **Overdue**, **Upcoming**, and **Completed** views alongside server-side partial search, priority/status filters, due-date range filtering, sorting, and pagination.
+- **Full task management:** Create, view, edit (including inline title editing and the slide-over `TaskDrawer`), delete, complete, and reopen tasks with `title`, `description`, `priority` (`low` / `medium` / `high`), and `dueDate` (date + time, stored in UTC). Also supports bulk selection to complete or delete multiple tasks at once with undo.
+- **Task overview & filtering:** Single segmented Tasks control (`All` / `Pending` / `Overdue` / `Upcoming` / `Completed`) with live counts, day-grouped task list with sticky headers (`Overdue`, `Today`, `Tomorrow`, `This week`, `Later`, `No date`), server-side partial search, and a unified **Filters** popover (priority, status, sort, and custom date-range picker with `Today`, `This week`, `Next 7 days`, and `Custom` presets).
 - **Profile & security:** Update name and email (lowercased/trimmed, duplicate returns `409`), and change password (requires current password, rate-limited).
 
 ### Signature Features
 - **Natural-language quick-add:** Type `"Submit report tomorrow 5pm !high"`, `"Dentist Fri 10:30am #low"`, or `"Pay rent in 3 days"` and see a live parsed preview before saving.
-- **Today focus view:** Timeline grouped into **Morning**, **Afternoon**, and **Evening** with an animated SVG progress ring (`completed / total`) and an overdue callout.
-- **Live relative time:** Overdue **pending** tasks display distinct styling with live labels (`2 days late`), while upcoming tasks tick live (`in 3 hours`, `in 14m`). Completed tasks are never marked overdue.
+- **Today focus view:** Time-of-day greeting, animated SVG progress ring (`completed / total`), onboarding empty state with clickable quick-add examples for new users, timeline grouped into **Morning**, **Afternoon**, and **Evening**, and an **End-of-day review** prompt after 6pm with one-click `"Move to tomorrow"`.
+- **Focus mode:** Start a 25-minute timer on any pending task in a floating widget; completed sessions are logged to the owner-scoped `/api/focus-sessions` API and surfaced on Insights.
+- **Live relative time:** Overdue **pending** tasks display distinct styling with live labels (`2 days late`), while upcoming tasks tick live (`in 3 hours`, `in 14m`). Completed tasks fade softly and show relative completion times (`Completed 2h ago`) and are never marked overdue.
 - **Command palette & keyboard shortcuts:** `Ctrl/Cmd+K` opens the command palette. Shortcuts: `n` (new task), `/` (search), `e` (edit selected), `Space` (toggle complete).
-- **5-second soft undo toast:** Deleting a task optimistically hides it and **defers the actual `DELETE` request** until the 5-second toast expires—clicking Undo cancels the timer and restores the task with zero re-creation. Toggling complete also supports instant undo.
-- **Personal insights:** User-only weekly completions bar chart (`recharts`), total completed this week, on-time completion rate, and day streak computed in the client's IANA timezone.
-- **Custom design system:** Warm alabaster light mode and deep slate-obsidian dark mode (follows system preference + manual toggle), Fraunces + Plus Jakarta Sans + JetBrains Mono typography, custom SVG logo, skeleton loaders, friendly empty states, responsive mobile-first layout, and ARIA/keyboard accessibility.
+- **5-second soft undo toast:** Deleting a task optimistically hides it and **defers the actual `DELETE` request** until the 5-second toast expires—clicking Undo cancels the timer and restores the task with zero re-creation. Toggling complete and bulk actions also support instant undo.
+- **Personal insights:** User-only weekly completions bar chart (`recharts`), focus minutes this week/today, on-time completion rate, day streak, and a 28-day activity **heatmap** computed in the client's IANA timezone.
+- **Resilience & design system:** Warm alabaster light mode and deep slate-obsidian dark mode (follows system preference + manual toggle), Fraunces + Plus Jakarta Sans + JetBrains Mono typography, custom SVG logo, skeleton loaders, dedicated 404 page, React error boundary, offline connection banner, responsive mobile-first layout, reduced-motion support, and ARIA/keyboard accessibility.
 
 ---
 
@@ -38,21 +39,13 @@ Tempo pairs a clean, distraction-free editorial aesthetic with strict per-user p
 
 ## Screenshots
 
-| Today Focus View | All Tasks & Filters |
+| Login | Today Focus View |
 |---|---|
-| ![Today view](docs/screenshots/today.png) | ![Tasks view](docs/screenshots/tasks.png) |
+| ![Login view](docs/screenshots/login.png) | ![Today view](docs/screenshots/today.png) |
 
-| Overdue View | Personal Insights |
+| Tasks (Segmented & Grouped) | Profile & Security |
 |---|---|
-| ![Overdue view](docs/screenshots/overdue.png) | ![Insights view](docs/screenshots/insights.png) |
-
-| Dark Mode | Mobile View |
-|---|---|
-| ![Dark mode](docs/screenshots/dark-mode.png) | ![Mobile view](docs/screenshots/mobile.png) |
-
-| Login | Profile & Security |
-|---|---|
-| ![Login view](docs/screenshots/login.png) | ![Profile view](docs/screenshots/profile.png) |
+| ![Tasks view](docs/screenshots/tasks.png) | ![Profile view](docs/screenshots/profile.png) |
 
 ---
 
@@ -70,26 +63,30 @@ Getfly Task/
 │   │   ├── app.js            # Express app (helmet, cors, sanitize, routes, errors)
 │   │   ├── server.js         # DB bootstrap + graceful shutdown
 │   │   ├── config/           # Zod-validated env vars & MongoDB connection
-│   │   ├── models/           # User & Task Mongoose schemas + indexes
-│   │   ├── validators/       # Strict Zod schemas (body, params, coerced query)
+│   │   ├── models/           # User, Task, FocusSession Mongoose schemas + indexes
+│   │   ├── validators/       # auth, profile, task, focusSession Zod schemas
 │   │   ├── middleware/       # auth, validate, rateLimit, errorHandler
 │   │   ├── utils/            # AppError, asyncHandler, cookie helpers, TZ helpers
-│   │   ├── services/         # Business logic & owner-scoped queries
-│   │   ├── controllers/      # Thin HTTP handlers
-│   │   ├── routes/           # Express routers
-│   │   └── seed/             # Idempotent demo data + CLI seed script
-│   └── tests/                # Jest + Supertest + mongodb-memory-server tests
+│   │   ├── services/         # auth, profile, task, insights, focusSession
+│   │   ├── controllers/      # auth, profile, task, insights, focusSession
+│   │   ├── routes/           # index, auth, profile, task, insights, focusSession
+│   │   └── seed/             # seedData.js + seed.js CLI script
+│   └── tests/                # setup, auth, tasks, privacy, focusSessions (Jest)
 └── client/                   # React + Vite SPA
     ├── .env.example
     ├── index.html            # Google Fonts + flash-free theme init
     ├── vite.config.js        # /api proxy + Vitest config
     └── src/
-        ├── api/              # fetch wrapper (credentials: 'include') & API modules
-        ├── context/          # AuthContext, ThemeContext, UndoToastContext
+        ├── api/              # client, auth, profile, tasks, insights, focus
+        ├── context/          # AuthContext, ThemeContext, UndoToastContext, FocusContext
         ├── hooks/            # useTasks, useInsights, useNow, useKeyboardShortcuts
-        ├── utils/            # nlParser (+ Vitest tests), time & validation helpers
-        ├── components/       # Layout, QuickAddBar, TaskCard, TaskModal, CommandPalette, etc.
-        ├── pages/            # Login, Register, Today, Tasks, Insights, Profile
+        ├── utils/            # nlParser, datePresets, taskGrouping, passwordStrength (+ .test.js), time, validation
+        ├── components/       # Layout, QuickAddBar, TaskRow, TaskDrawer, TaskModal, TaskCard,
+        │                     # FiltersPopover, DateRangePicker, BulkActionBar, FocusWidget,
+        │                     # OnboardingEmptyState, EodReviewBanner, WeeklyHeatmap, ProgressRing,
+        │                     # CommandPalette, PasswordInput, UndoToast, Skeletons, EmptyState,
+        │                     # ErrorBoundary, ConnectionBanner, ProtectedRoute, Logo
+        ├── pages/            # Login, Register, Today, Tasks, Insights, Profile, NotFound
         └── styles/           # tokens.css & global.css
 ```
 
@@ -104,6 +101,12 @@ Getfly Task/
 ### 1. Install dependencies
 ```bash
 npm run install:all
+```
+Or install each package explicitly:
+```bash
+npm install
+npm install --prefix server
+npm install --prefix client
 ```
 
 ### 2. Configure environment variables
@@ -158,6 +161,7 @@ npm run dev
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `VITE_API_URL` | No | *(empty)* | Leave empty in dev to use Vite's `/api` proxy; set to backend origin in cross-origin production builds |
+| `VITE_SHOW_DEMO_LOGIN` | No | `false` | Set to `true` to show an optional "Try the demo account" button on the Login page |
 
 ---
 
@@ -203,10 +207,16 @@ npm run dev
 | `PATCH` | `/api/tasks/:id/toggle` | Required | Toggle pending ↔ completed (`404` if missing or not owner) |
 | `DELETE` | `/api/tasks/:id` | Required | Delete task (`404` if missing or not owner) |
 | `GET` | `/api/insights` | Required | Personal weekly completions, on-time rate, streak, and priority breakdown (`?tz=<IANA>`) |
+| `POST` | `/api/focus-sessions` | Required | Log a focus session (owner from session; rejects foreign `taskId` with `404`) |
+| `GET` | `/api/focus-sessions/summary` | Required | Own focused minutes & daily buckets (`?tz=<IANA>&days=28`) |
+| `DELETE` | `/api/focus-sessions/:id` | Required | Delete own focus session (`404` if missing or not owner) |
 
 ---
 
 ## Testing & Verification
+
+- **Server (`server/tests/` — Jest + Supertest + `mongodb-memory-server`):** `auth.test.js`, `tasks.test.js`, `privacy.test.js`, and `focusSessions.test.js`.
+- **Client (`client/src/utils/` — Vitest):** `nlParser.test.js`, `datePresets.test.js`, `taskGrouping.test.js`, and `passwordStrength.test.js`.
 
 ```bash
 # Run both server (Jest + Supertest + mongodb-memory-server) and client (Vitest) tests
