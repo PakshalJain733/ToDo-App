@@ -1,0 +1,26 @@
+{
+  "name": "tempo-todo-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tempo — a calm, focus-first multi-user personal To-Do web application",
+  "scripts": {
+    "dev": "concurrently -n server,client -c teal,cyan \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "dev:memory": "concurrently -n server,client -c teal,cyan \"npm run dev:memory --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix client",
+    "test": "npm test --prefix server && npm test --prefix client",
+    "test:server": "npm test --prefix server",
+    "test:client": "npm test --prefix client",
+    "seed": "npm run seed --prefix server",
+    "lint": "eslint server/src client/src",
+    "format": "prettier --write \"server/src/**/*.js\" \"server/tests/**/*.js\" \"client/src/**/*.{js,jsx,css}\"",
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "eslint": "^9.20.0",
+    "eslint-plugin-react": "^7.37.4",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.15.0",
+    "prettier": "^3.5.1"
+  }
+}
