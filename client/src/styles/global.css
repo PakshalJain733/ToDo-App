@@ -253,6 +253,36 @@ button {
   font-weight: 500;
 }
 
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input {
+  padding-right: 42px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.password-toggle:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
 .alert {
   padding: 11px 14px;
   border-radius: var(--radius-sm);

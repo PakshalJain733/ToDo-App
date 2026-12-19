@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Lock, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { PasswordInput } from '../components/PasswordInput';
 import { profileApi } from '../api/profile.api';
 import { isValidEmail } from '../utils/validation';
 
@@ -160,10 +161,9 @@ export function ProfilePage() {
             <label htmlFor="pw-current" className="field-label">
               Current password
             </label>
-            <input
+            <PasswordInput
               id="pw-current"
-              type="password"
-              className={`input ${pwErrors.currentPassword ? 'input-error' : ''}`}
+              className={pwErrors.currentPassword ? 'input-error' : ''}
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               autoComplete="current-password"
@@ -177,10 +177,9 @@ export function ProfilePage() {
             <label htmlFor="pw-new" className="field-label">
               New password
             </label>
-            <input
+            <PasswordInput
               id="pw-new"
-              type="password"
-              className={`input ${pwErrors.newPassword ? 'input-error' : ''}`}
+              className={pwErrors.newPassword ? 'input-error' : ''}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="At least 8 characters"
@@ -193,10 +192,9 @@ export function ProfilePage() {
             <label htmlFor="pw-confirm" className="field-label">
               Confirm new password
             </label>
-            <input
+            <PasswordInput
               id="pw-confirm"
-              type="password"
-              className={`input ${pwErrors.confirmPassword ? 'input-error' : ''}`}
+              className={pwErrors.confirmPassword ? 'input-error' : ''}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               autoComplete="new-password"

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { isValidEmail } from '../utils/validation';
@@ -120,10 +121,9 @@ export function RegisterPage() {
               <label htmlFor="reg-password" className="field-label">
                 Password
               </label>
-              <input
+              <PasswordInput
                 id="reg-password"
-                type="password"
-                className={`input ${errors.password ? 'input-error' : ''}`}
+                className={errors.password ? 'input-error' : ''}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 8 characters"
